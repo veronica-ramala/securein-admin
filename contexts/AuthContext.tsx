@@ -1,16 +1,19 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authApi } from '@/lib/authApi';
 
 interface User {
   id: string;
   username: string;
+  email?: string;
   role: string;
+  status: string;
 }
 
 interface AuthContextType {
   isAuthenticated: boolean;
   user: User | null;
-  login: (username: string, password: string, role: string) => Promise<{ success: boolean; error?: string }>;
+  login: (username: string, password: string, role?: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   isLoading: boolean;
   refreshAuth: () => Promise<void>;
@@ -18,24 +21,9 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const AUTH_TOKEN_KEY = 'auth_token';
+const AUTH_TOKEN_KEY = 'accessToken';
 const USER_DATA_KEY = 'user_data';
 const TOKEN_EXPIRY_KEY = 'token_expiry';
-
-// WARNING: These are development-only credentials!
-// In production, remove this and implement proper API authentication
-const FALLBACK_CREDENTIALS = [
-  {
-    username: process.env.ADMIN_USERNAME || 'admin',
-    password: process.env.ADMIN_PASSWORD || 'admin123',
-    role: 'admin'
-  },
-  {
-    username: 'security',
-    password: 'security123',
-    role: 'security'
-  }
-];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -91,38 +79,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (username: string, password: string, role: string): Promise<{ success: boolean; error?: string }> => {
+  const login = async (username: string, password: string, role?: string): Promise<{ success: boolean; error?: string }> => {
     try {
       setIsLoading(true);
 
-      // For now, use hardcoded credentials (to be replaced with real API later)
-      const credential = FALLBACK_CREDENTIALS.find(
-        cred => cred.username === username && cred.password === password && cred.role === role
-      );
+      const result = await authApi.login(username, password);
 
-      if (credential) {
-        const fallbackUser: User = {
-          id: credential.username,
-          username: credential.username,
-          role: credential.role
+      if (result.success && result.data) {
+        const userData: User = {
+          id: result.data.user.id,
+          username: result.data.user.username,
+          email: result.data.user.email,
+          role: result.data.user.role,
+          status: result.data.user.status,
         };
 
-        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
         await Promise.all([
-          AsyncStorage.setItem(AUTH_TOKEN_KEY, 'fallback_token'),
-          AsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(fallbackUser)),
+          AsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData)),
           AsyncStorage.setItem(TOKEN_EXPIRY_KEY, expiresAt)
         ]);
 
-        setUser(fallbackUser);
+        setUser(userData);
         setIsAuthenticated(true);
         
         return { success: true };
       }
+
       return { 
         success: false, 
-        error: 'Invalid username, password, or role combination.' 
+        error: result.error || 'Login failed' 
       };
     } catch (error) {
       console.error('Login error:', error);
@@ -137,9 +124,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAuth = async () => {
     try {
-      // For now, just clear auth data if token is expired
-      // In a real implementation, this would call the API to refresh the token
-      await clearAuthData();
+      const result = await authApi.refreshToken();
+      if (!result.success) {
+        await clearAuthData();
+      }
     } catch (error) {
       console.error('Token refresh error:', error);
       await clearAuthData();
@@ -149,14 +137,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       setIsLoading(true);
-      
-      // Clear local data
-      await clearAuthData();
+      await authApi.logout();
     } catch (error) {
       console.error('Logout error:', error);
-      // Still clear local data even if there's an error
-      await clearAuthData();
     } finally {
+      await clearAuthData();
       setIsLoading(false);
     }
   };

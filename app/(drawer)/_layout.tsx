@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Chrome as Home, Users, Calendar, UserCheck, MessageSquare } from 'lucide-react-native';
+import { Chrome as Home, Users, Calendar, Ticket, Zap } from 'lucide-react-native';
 
 export default function TabLayout() {
   return (
@@ -51,21 +51,33 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="passes"
+        options={{
+          title: 'Passes',
+          tabBarIcon: ({ color, size }) => (
+            <Ticket color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="events"
+        options={{
+          title: 'Events',
+          tabBarIcon: ({ color, size }) => (
+            <Zap color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="staff"
         options={{
-          title: 'Staff',
-          tabBarIcon: ({ color, size }) => (
-            <UserCheck color={color} size={size} />
-          ),
+          href: null, // Hide from tab bar
         }}
       />
       <Tabs.Screen
         name="complaints"
         options={{
-          title: 'Complaints',
-          tabBarIcon: ({ color, size }) => (
-            <MessageSquare color={color} size={size} />
-          ),
+          href: null, // Hide from tab bar
         }}
       />
       <Tabs.Screen

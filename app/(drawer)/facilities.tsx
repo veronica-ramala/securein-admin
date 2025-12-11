@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, SafeAreaView, Image, Dimensions } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, SafeAreaView, Image, ActivityIndicator, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Calendar, Clock, Users, CircleCheck as CheckCircle, Circle as XCircle, X, MapPin } from 'lucide-react-native';
-
-const { width: screenWidth } = Dimensions.get('window');
+import { Calendar, Clock, Users, CircleCheck as CheckCircle, Circle as XCircle, X } from 'lucide-react-native';
+import { adminApi } from '@/lib/adminApi';
 
 interface Booking {
   id: string;
@@ -32,41 +31,63 @@ interface Facility {
 export default function Facilities() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const bookings: Booking[] = [
-    {
-      id: '4',
-      facilityName: 'Function Hall',
-      residentName: 'David Thompson',
-      unit: 'A-301',
-      date: '2024-01-28',
-      time: '7:00 PM',
-      duration: '4 hours',
-      status: 'declined',
-      purpose: 'Family gathering',
-      attendees: 25,
-      residentAvatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    }
-  ];
+  useEffect(() => {
+    fetchFacilitiesAndBookings();
+  }, []);
 
-  const facilities: Facility[] = [
-    {
-      id: '3',
-      name: 'Function Hall',
-      type: 'Events',
-      capacity: 50,
-      availability: 'available',
-      image: 'https://images.pexels.com/photos/1395967/pexels-photo-1395967.jpeg?auto=compress&cs=tinysrgb&w=400&h=200&fit=crop'
-    },
-    {
-      id: '5',
-      name: 'Tennis Court',
-      type: 'Sports',
-      capacity: 4,
-      availability: 'available',
-      image: 'https://images.pexels.com/photos/209977/pexels-photo-209977.jpeg?auto=compress&cs=tinysrgb&w=400&h=200&fit=crop'
+  const fetchFacilitiesAndBookings = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const facilitiesResponse = await adminApi.getFacilities();
+      if (facilitiesResponse.success && facilitiesResponse.data) {
+        const mappedFacilities: Facility[] = (facilitiesResponse.data as any[]).map((f, index) => ({
+          id: f.id,
+          name: f.name || `Facility ${index + 1}`,
+          type: f.type || 'General',
+          capacity: f.capacity || 50,
+          availability: f.availability || 'available',
+          image: f.image || 'https://images.pexels.com/photos/1395967/pexels-photo-1395967.jpeg?auto=compress&cs=tinysrgb&w=400&h=200&fit=crop'
+        }));
+        setFacilities(mappedFacilities);
+
+        const allBookings: Booking[] = [];
+        for (const facility of mappedFacilities) {
+          const bookingsResponse = await adminApi.getFacilityBookings(facility.id);
+          if (bookingsResponse.success && bookingsResponse.data) {
+            const mapped = (bookingsResponse.data as any[]).map((b) => ({
+              id: b.id,
+              facilityName: facility.name,
+              residentName: b.resident_name || 'Unknown',
+              unit: b.unit || 'N/A',
+              date: b.date || new Date().toISOString().split('T')[0],
+              time: b.time || '10:00 AM',
+              duration: b.duration || '2 hours',
+              status: (b.status || 'pending') as 'pending' | 'approved' | 'declined',
+              purpose: b.purpose || 'General use',
+              attendees: b.attendees || 10,
+              residentAvatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
+            }));
+            allBookings.push(...mapped);
+          }
+        }
+        setBookings(allBookings);
+      } else {
+        setError(facilitiesResponse.error || 'Failed to load facilities');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load facilities');
+      console.error('Error fetching facilities:', err);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -96,15 +117,79 @@ export default function Facilities() {
     setSelectedBooking(null);
   };
 
-  const handleApprove = (bookingId: string) => {
-    console.log('Approving booking:', bookingId);
-    closeModal();
+  const handleApprove = async (bookingId: string) => {
+    try {
+      const response = await adminApi.approveBooking(bookingId);
+      if (response.success) {
+        Alert.alert('Success', 'Booking approved successfully');
+        closeModal();
+        fetchFacilitiesAndBookings();
+      } else {
+        Alert.alert('Error', response.error || 'Failed to approve booking');
+      }
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to approve booking');
+    }
   };
 
-  const handleDecline = (bookingId: string) => {
-    console.log('Declining booking:', bookingId);
-    closeModal();
+  const handleDecline = async (bookingId: string) => {
+    try {
+      const response = await adminApi.cancelBooking(bookingId);
+      if (response.success) {
+        Alert.alert('Success', 'Booking declined successfully');
+        closeModal();
+        fetchFacilitiesAndBookings();
+      } else {
+        Alert.alert('Error', response.error || 'Failed to decline booking');
+      }
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to decline booking');
+    }
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <LinearGradient
+          colors={['#0077B6', '#00B4D8', '#90CAF9']}
+          style={styles.header}
+        >
+          <View style={styles.headerContent}>
+            <Text style={styles.headerTitle}>Facilities</Text>
+          </View>
+        </LinearGradient>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color="#0077B6" />
+          <Text style={{ marginTop: 16, color: '#6B7280' }}>Loading facilities...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <LinearGradient
+          colors={['#0077B6', '#00B4D8', '#90CAF9']}
+          style={styles.header}
+        >
+          <View style={styles.headerContent}>
+            <Text style={styles.headerTitle}>Facilities</Text>
+          </View>
+        </LinearGradient>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
+          <Text style={{ color: '#EF4444', fontSize: 16, fontWeight: 'bold', marginBottom: 8 }}>Error</Text>
+          <Text style={{ color: '#6B7280', textAlign: 'center' }}>{error}</Text>
+          <TouchableOpacity 
+            style={{ marginTop: 16, backgroundColor: '#0077B6', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+            onPress={fetchFacilitiesAndBookings}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>

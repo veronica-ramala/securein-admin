@@ -16,7 +16,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Lock, User, Eye, EyeOff } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import RoleDropdown from '@/components/RoleDropdown';
 import LoginSuccessAnimation from '@/components/LoginSuccessAnimation';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -24,7 +23,6 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState('admin');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
@@ -60,7 +58,7 @@ export default function LoginScreen() {
     setIsLoading(true);
 
     try {
-      const result = await login(username.trim(), password, selectedRole);
+      const result = await login(username.trim(), password);
       
       if (result.success) {
         setShowSuccessAnimation(true);
@@ -81,26 +79,10 @@ export default function LoginScreen() {
   const handleAnimationComplete = () => {
     setShowSuccessAnimation(false);
     
-    // Navigate based on role
-    switch (selectedRole) {
-      case 'admin':
-        router.replace('/(drawer)' as any);
-        break;
-      case 'security':
-        router.replace('/(security)' as any);
-        break;
-      default:
-        router.replace('/(drawer)' as any);
-    }
-  };
-
-  const fillDefaultCredentials = () => {
-    if (selectedRole === 'admin') {
-      setUsername('admin');
-      setPassword('admin123');
-    } else if (selectedRole === 'security') {
-      setUsername('security');
-      setPassword('security123');
+    if (user?.role === 'security') {
+      router.replace('/(security)' as any);
+    } else {
+      router.replace('/(drawer)' as any);
     }
   };
 
@@ -128,13 +110,6 @@ export default function LoginScreen() {
                 <Text style={styles.errorText}>{errors.general}</Text>
               </View>
             )}
-
-            {/* Role Selection */}
-            <RoleDropdown
-              selectedRole={selectedRole}
-              onRoleChange={setSelectedRole}
-              disabled={isLoading}
-            />
 
             <View style={[styles.inputContainer, errors.username && styles.inputError]}>
               <User color="#0077B6" size={20} style={styles.inputIcon} />
@@ -201,14 +176,6 @@ export default function LoginScreen() {
                 {isLoading ? 'Logging in...' : 'Login'}
               </Text>
             </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={styles.demoButton}
-              onPress={fillDefaultCredentials}
-              disabled={isLoading}
-            >
-              <Text style={styles.demoButtonText}>Use Demo Credentials</Text>
-            </TouchableOpacity>
           </View>
 
           {/* Footer */}
@@ -221,7 +188,7 @@ export default function LoginScreen() {
       {/* Success Animation Overlay */}
       <LoginSuccessAnimation
         visible={showSuccessAnimation}
-        userRole={selectedRole}
+        userRole={user?.role || 'admin'}
         onAnimationComplete={handleAnimationComplete}
       />
     </SafeAreaView>
@@ -304,19 +271,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
-  },
-  demoButton: {
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  demoButtonText: {
-    color: '#6B7280',
-    fontSize: 14,
-    fontWeight: '500',
   },
   footer: {
     alignItems: 'center',

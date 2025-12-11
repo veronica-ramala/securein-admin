@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, SafeAreaView, Image, Dimensions, Linking, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, SafeAreaView, Image, Dimensions, Linking, Alert, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Search, Plus, Trash2, Users, Phone, Car, Heart, X, ArrowLeft, Building } from 'lucide-react-native';
+import { adminApi } from '@/lib/adminApi';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -26,355 +27,45 @@ export default function Residents() {
   const [selectedBlock, setSelectedBlock] = useState<number | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<number | null>(null);
   const [currentView, setCurrentView] = useState<'blocks' | 'floors' | 'residents'>('blocks');
+  const [residents, setResidents] = useState<Resident[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const residents: Resident[] = [
-    // ==================== BLOCK 1 ====================
-    // Block 1 - Floor 1
-    {
-      id: '1',
-      name: 'Sarah Johnson',
-      unit: 'B1-101A',
-      phone: '+1 (555) 123-4567',
-      email: 'sarah.johnson@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-01-15',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '2',
-      name: 'Michael Chen',
-      unit: 'B1-101B',
-      phone: '+1 (555) 987-6543',
-      email: 'michael.chen@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 0,
-      status: 'active',
-      joinDate: '2023-03-22',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '3',
-      name: 'Emma Rodriguez',
-      unit: 'B1-102A',
-      phone: '+1 (555) 456-7890',
-      email: 'emma.rodriguez@email.com',
-      familyMembers: 4,
-      vehicles: 2,
-      pets: 2,
-      status: 'active',
-      joinDate: '2022-11-08',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 1 - Floor 2
-    {
-      id: '4',
-      name: 'David Thompson',
-      unit: 'B1-201A',
-      phone: '+1 (555) 321-9876',
-      email: 'david.thompson@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-06-12',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '5',
-      name: 'Lisa Anderson',
-      unit: 'B1-201B',
-      phone: '+1 (555) 789-0123',
-      email: 'lisa.anderson@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-02-20',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 1 - Floor 3
-    {
-      id: '6',
-      name: 'James Wilson',
-      unit: 'B1-301A',
-      phone: '+1 (555) 654-3210',
-      email: 'james.wilson@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 0,
-      status: 'active',
-      joinDate: '2023-04-10',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '7',
-      name: 'Maria Garcia',
-      unit: 'B1-302A',
-      phone: '+1 (555) 111-2222',
-      email: 'maria.garcia@email.com',
-      familyMembers: 5,
-      vehicles: 2,
-      pets: 1,
-      status: 'active',
-      joinDate: '2022-12-05',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 1 - Floor 4
-    {
-      id: '8',
-      name: 'Robert Kim',
-      unit: 'B1-401A',
-      phone: '+1 (555) 333-4444',
-      email: 'robert.kim@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 2,
-      status: 'active',
-      joinDate: '2023-05-18',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    
-    // ==================== BLOCK 2 ====================
-    // Block 2 - Floor 1
-    {
-      id: '9',
-      name: 'Jennifer Brown',
-      unit: 'B2-101A',
-      phone: '+1 (555) 555-6666',
-      email: 'jennifer.brown@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-01-30',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '10',
-      name: 'Thomas Lee',
-      unit: 'B2-102A',
-      phone: '+1 (555) 777-8888',
-      email: 'thomas.lee@email.com',
-      familyMembers: 4,
-      vehicles: 3,
-      pets: 0,
-      status: 'active',
-      joinDate: '2022-10-15',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 2 - Floor 2
-    {
-      id: '11',
-      name: 'Amanda White',
-      unit: 'B2-201A',
-      phone: '+1 (555) 999-0000',
-      email: 'amanda.white@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 2,
-      status: 'active',
-      joinDate: '2023-03-08',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '12',
-      name: 'Kevin Davis',
-      unit: 'B2-202A',
-      phone: '+1 (555) 121-3131',
-      email: 'kevin.davis@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-07-22',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 2 - Floor 3
-    {
-      id: '13',
-      name: 'Sophie Martin',
-      unit: 'B2-301A',
-      phone: '+1 (555) 414-1515',
-      email: 'sophie.martin@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 3,
-      status: 'active',
-      joinDate: '2022-09-12',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    
-    // ==================== BLOCK 3 ====================
-    // Block 3 - Floor 1
-    {
-      id: '14',
-      name: 'Daniel Taylor',
-      unit: 'B3-101A',
-      phone: '+1 (555) 616-1717',
-      email: 'daniel.taylor@email.com',
-      familyMembers: 4,
-      vehicles: 2,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-02-14',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '15',
-      name: 'Rachel Green',
-      unit: 'B3-101B',
-      phone: '+1 (555) 818-1919',
-      email: 'rachel.green@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 0,
-      status: 'active',
-      joinDate: '2023-04-25',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 3 - Floor 2
-    {
-      id: '16',
-      name: 'Steven Clark',
-      unit: 'B3-201A',
-      phone: '+1 (555) 202-2121',
-      email: 'steven.clark@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 1,
-      status: 'active',
-      joinDate: '2022-11-30',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '17',
-      name: 'Helen Rodriguez',
-      unit: 'B3-202A',
-      phone: '+1 (555) 222-2323',
-      email: 'helen.rodriguez@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 2,
-      status: 'active',
-      joinDate: '2023-06-03',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 3 - Floor 4
-    {
-      id: '18',
-      name: 'Anthony Moore',
-      unit: 'B3-401A',
-      phone: '+1 (555) 424-2525',
-      email: 'anthony.moore@email.com',
-      familyMembers: 5,
-      vehicles: 3,
-      pets: 0,
-      status: 'active',
-      joinDate: '2023-01-08',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    
-    // ==================== BLOCK 4 ====================
-    // Block 4 - Floor 1
-    {
-      id: '19',
-      name: 'Jessica Parker',
-      unit: 'B4-101A',
-      phone: '+1 (555) 626-2727',
-      email: 'jessica.parker@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2022-12-20',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '20',
-      name: 'Mark Johnson',
-      unit: 'B4-102A',
-      phone: '+1 (555) 828-2929',
-      email: 'mark.johnson@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-05-12',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 4 - Floor 2
-    {
-      id: '21',
-      name: 'Nancy Williams',
-      unit: 'B4-201A',
-      phone: '+1 (555) 303-3131',
-      email: 'nancy.williams@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 2,
-      status: 'active',
-      joinDate: '2023-03-17',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '22',
-      name: 'Christopher Evans',
-      unit: 'B4-202A',
-      phone: '+1 (555) 323-3333',
-      email: 'christopher.evans@email.com',
-      familyMembers: 4,
-      vehicles: 2,
-      pets: 0,
-      status: 'active',
-      joinDate: '2022-08-29',
-      avatar: 'https://images.pexels.com/photos/1681010/pexels-photo-1681010.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 4 - Floor 3
-    {
-      id: '23',
-      name: 'Laura Mitchell',
-      unit: 'B4-301A',
-      phone: '+1 (555) 434-3535',
-      email: 'laura.mitchell@email.com',
-      familyMembers: 2,
-      vehicles: 1,
-      pets: 1,
-      status: 'active',
-      joinDate: '2023-04-07',
-      avatar: 'https://images.pexels.com/photos/1239291/pexels-photo-1239291.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    {
-      id: '24',
-      name: 'Paul Anderson',
-      unit: 'B4-302A',
-      phone: '+1 (555) 545-3737',
-      email: 'paul.anderson@email.com',
-      familyMembers: 3,
-      vehicles: 2,
-      pets: 2,
-      status: 'active',
-      joinDate: '2023-01-25',
-      avatar: 'https://images.pexels.com/photos/1222271/pexels-photo-1222271.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
-    },
-    // Block 4 - Floor 4
-    {
-      id: '25',
-      name: 'Michelle Turner',
-      unit: 'B4-401A',
-      phone: '+1 (555) 656-3939',
-      email: 'michelle.turner@email.com',
-      familyMembers: 1,
-      vehicles: 1,
-      pets: 3,
-      status: 'active',
-      joinDate: '2022-10-03',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop'
+  useEffect(() => {
+    fetchResidents();
+  }, []);
+
+  const fetchResidents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await adminApi.getUsers({ role: 'resident' });
+      
+      if (response.success && response.data) {
+        const mappedResidents: Resident[] = (response.data as any[]).map((user, index) => ({
+          id: user.id,
+          name: user.username || `Resident ${index + 1}`,
+          unit: `B${(index % 4) + 1}-${Math.floor(index / 4) + 1}01`,
+          phone: user.phone || '+1 (555) 000-0000',
+          email: user.email || '',
+          familyMembers: 2,
+          vehicles: 1,
+          pets: 0,
+          status: (user.status === 'active' ? 'active' : 'inactive') as 'active' | 'inactive',
+          joinDate: user.created_at ? new Date(user.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          avatar: `https://images.pexels.com/photos/${1000000 + Math.floor(Math.random() * 1000)}/pexels-photo-${1000000 + Math.floor(Math.random() * 1000)}.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop`
+        }));
+        setResidents(mappedResidents);
+      } else {
+        setError(response.error || 'Failed to load residents');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load residents');
+      console.error('Error fetching residents:', err);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
   // Extract block and floor from unit (e.g., "B1-401" -> block 1, floor 4)
   const getBlockAndFloor = (unit: string) => {
@@ -674,6 +365,36 @@ export default function Residents() {
       </ScrollView>
     );
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        {renderHeader()}
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color="#0077B6" />
+          <Text style={{ marginTop: 16, color: '#6B7280' }}>Loading residents...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container}>
+        {renderHeader()}
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
+          <Text style={{ color: '#EF4444', fontSize: 16, fontWeight: 'bold', marginBottom: 8 }}>Error</Text>
+          <Text style={{ color: '#6B7280', textAlign: 'center' }}>{error}</Text>
+          <TouchableOpacity 
+            style={{ marginTop: 16, backgroundColor: '#0077B6', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+            onPress={fetchResidents}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>

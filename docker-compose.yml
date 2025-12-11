@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: securein-postgres
+    environment:
+      POSTGRES_USER: securein
+      POSTGRES_PASSWORD: securein_dev_password_change_in_prod
+      POSTGRES_DB: securein
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/src/migrations/001_init_schema.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securein"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - securein-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: securein-backend
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: securein
+      DB_USER: securein
+      DB_PASSWORD: securein_dev_password_change_in_prod
+      DB_POOL_SIZE: 20
+      JWT_SECRET: dev-jwt-secret-change-in-production-1234567890
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-in-production-1234567890
+      AWS_REGION: us-east-1
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3001,http://localhost:8081,http://localhost:19000
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+      - /app/node_modules
+    command: npm run dev
+    networks:
+      - securein-network
+
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: securein-admin
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:5000/api
+      NEXT_PUBLIC_APP_NAME: SecureIN Admin
+      NEXT_PUBLIC_ADMIN_DOMAIN: localhost:3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./admin/app:/app/app
+      - ./admin/components:/app/components
+      - ./admin/lib:/app/lib
+      - ./admin/hooks:/app/hooks
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+    networks:
+      - securein-network
+
+volumes:
+  postgres_data:
+
+networks:
+  securein-network:
+    driver: bridge

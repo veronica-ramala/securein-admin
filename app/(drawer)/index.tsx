@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, SafeAreaView, Dimensions, Modal, Image, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, SafeAreaView, Dimensions, Modal, Image, Alert, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Clock, Users, Calendar, TriangleAlert as AlertTriangle, CircleCheck as CheckCircle, Circle as XCircle, Eye, TrendingUp, X, Phone, Car, Heart, Mail, MapPin, User } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { adminApi } from '@/lib/adminApi';
 import { router } from 'expo-router';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -63,10 +64,53 @@ interface ResidentDetail {
 
 export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<'resident' | 'facility' | 'service'>('resident');
   const [selectedResident, setSelectedResident] = useState<ResidentDetail | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [dashboardStats, setDashboardStats] = useState<any>(null);
+  const [pendingPassesData, setPendingPassesData] = useState<any[]>([]);
+  const [pendingEventsData, setPendingEventsData] = useState<any[]>([]);
   const { logout } = useAuth();
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const [stats, passes, events] = await Promise.all([
+        adminApi.getDashboardStats(),
+        adminApi.getPendingPasses(),
+        adminApi.getPendingEvents()
+      ]);
+
+      if (stats.success && stats.data) {
+        const statsData = stats.data;
+        setDashboardStats({
+          pendingCount: (statsData.passes?.pendingVisitor || 0) + 
+                       (statsData.passes?.pendingDelivery || 0) + 
+                       (statsData.passes?.pendingCab || 0) +
+                       (statsData.events?.pending || 0),
+          activeUsersCount: statsData.users?.activeUsers || 0,
+          totalResidents: statsData.users?.totalResidents || 0,
+          suspendedUsers: 0,
+          rawStats: statsData
+        });
+      }
+      if (passes.success && passes.data) {
+        setPendingPassesData(Array.isArray(passes.data) ? passes.data : []);
+      }
+      if (events.success && events.data) {
+        setPendingEventsData(Array.isArray(events.data) ? events.data : []);
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Sample resident details data
   const residentDetails: ResidentDetail[] = [
@@ -234,9 +278,10 @@ export default function Dashboard() {
     }
   };
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 2000);
+    await fetchDashboardData();
+    setRefreshing(false);
   };
 
   const handleProfilePress = () => {
@@ -315,6 +360,12 @@ export default function Dashboard() {
         </View>
       </LinearGradient>
 
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#0077B6" />
+          <Text style={styles.loadingText}>Loading dashboard...</Text>
+        </View>
+      ) : (
       <ScrollView 
         style={styles.content}
         refreshControl={
@@ -324,6 +375,11 @@ export default function Dashboard() {
         {/* Approvals Section */}
         <View style={styles.approvalsSection}>
           <Text style={styles.approvalsHeading}>Approvals</Text>
+          {dashboardStats && (
+            <Text style={styles.statsText}>
+              Pending: {dashboardStats.pendingCount || 0} • Active Users: {dashboardStats.activeUsersCount || 0}
+            </Text>
+          )}
         </View>
 
         {/* Category Buttons */}
@@ -416,6 +472,7 @@ export default function Dashboard() {
           )}
         </View>
       </ScrollView>
+      )}
 
       {/* Simple Test Modal */}
       <Modal
@@ -1128,5 +1185,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 8,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#6B7280',
+    marginTop: 12,
+  },
+  statsText: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 8,
   },
 });
